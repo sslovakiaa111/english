@@ -17,11 +17,20 @@ textarea,input{width:100%}
 ul{list-style:none;padding:0}
 li{display:flex;gap:.6rem;align-items:center;border-bottom:1px solid var(--line);padding:.5rem 0;overflow-wrap:anywhere}
 li span{flex:1}
+#game button{overflow-wrap:anywhere;font-size:.95rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}.grid button{min-height:5.5rem}
+.sky{position:relative;height:22rem;overflow:hidden}.sky button{position:absolute;width:48%;animation:drift 4s ease-in-out infinite alternate}
+@keyframes drift{from{top:0}to{top:65%}}
+#game .sel{border:3px solid var(--acc)}#game .gone{visibility:hidden}
 </style></head><body><main>
 <h1>Мои фразы</h1>
 <button id="card"></button>
 <div class="row"><button id="no">Не знаю</button><button id="yes" class="p">Знаю</button></div>
 <p id="status"></p>
+<h2>Игры на время</h2>
+<div class="row"><button id="match">Подбор</button><button id="blast">Blast</button></div>
+<label><input type="checkbox" id="rev" style="width:auto"> Blast: показывать перевод, отвечать по-английски</label>
+<p id="info"></p><div id="game"></div>
 <h2>Добавить</h2>
 <textarea id="input" rows="4" placeholder="apple - яблоко&#10;Каждая фраза с новой строки"></textarea>
 <div class="row"><button id="add" class="p">Добавить фразы</button></div>
@@ -131,6 +140,56 @@ function fromLink(){
   for(const c of fresh)all.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),...c,score:0,t:Date.now()});
   say('Добавлено: '+fresh.length);changed();
 }
+const enOf=c=>c.en.replace(/\s*\[.*?\]/g,''),ruOf=c=>c.ru.split('\n')[0].replace(/^1\.\s*/,'');
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e};
+let tick;
+function start(){
+  clearInterval(tick);$('game').replaceChildren();
+  if(live().length<4){$('info').textContent='Для игры нужно хотя бы 4 фразы.';return false}
+  return true;
+}
+function stopButton(){const b=el('button','Закрыть игру');b.onclick=()=>{clearInterval(tick);$('game').replaceChildren();$('info').textContent=''};return b}
+$('match').onclick=()=>{
+  if(!start())return;
+  const set=shuffle(live()).slice(0,6),grid=el('div','','grid'),t0=Date.now();
+  let first=null,penalty=0,left=set.length;
+  const time=()=>(Date.now()-t0)/1000+penalty,best=()=>+read(KEY+'-match-'+set.length)||0;
+  const status=()=>$('info').textContent='Время: '+time().toFixed(1)+' с. Рекорд: '+(best()?best().toFixed(1)+' с':'пока нет');
+  for(const x of shuffle(set.flatMap((c,i)=>[{i,text:enOf(c)},{i,text:ruOf(c)}]))){
+    const b=el('button',x.text);
+    b.onclick=()=>{
+      if(!first){first={b,x};b.className='sel';return}
+      if(first.b===b){b.className='';first=null;return}
+      if(first.x.i===x.i){b.className=first.b.className='gone';left--}else{penalty++;first.b.className=''}
+      first=null;
+      if(!left){clearInterval(tick);const t=time(),record=!best()||t<best();if(record)write(KEY+'-match-'+set.length,t);status();if(record)$('info').textContent+=' Новый рекорд!'}
+    };
+    grid.append(b);
+  }
+  $('game').append(grid,stopButton());status();tick=setInterval(status,100);
+};
+$('blast').onclick=()=>{
+  if(!start())return;
+  const rev=$('rev').checked,q=rev?ruOf:enOf,a=rev?enOf:ruOf,sky=el('div','','sky'),word=el('h2'),end=Date.now()+60000;
+  let score=0,target=null;
+  const best=()=>+read(KEY+'-blast')||0;
+  const status=()=>$('info').textContent='Осталось: '+Math.max(0,Math.ceil((end-Date.now())/1000))+' с. Очки: '+score+'. Рекорд: '+best();
+  function round(){
+    const cards=live(),pool=cards.filter(c=>!target||c.id!==target.id);
+    target=shuffle(pool)[0];word.textContent=q(target);
+    const options=shuffle([target,...shuffle(cards.filter(c=>c.id!==target.id&&a(c)!==a(target))).slice(0,3)]);
+    sky.replaceChildren(...options.map((c,i)=>{
+      const b=el('button',a(c));
+      b.style.left=(i%2?52:0)+'%';b.style.animationDelay=-i*2.3+'s';b.style.animationDuration=4+i*.6+'s';
+      b.onclick=()=>{if(c.id===target.id){score++;round()}else{score--;b.disabled=true}status()};
+      return b}));
+  }
+  $('game').append(sky,word,stopButton());round();status();
+  tick=setInterval(()=>{status();if(Date.now()>=end){
+    clearInterval(tick);const record=score>best();if(record)write(KEY+'-blast',score);status();
+    $('info').textContent+=record?'. Новый рекорд!':'. Время вышло.';sky.remove();word.remove()}},200);
+};
 window.addEventListener('hashchange',fromLink);
 show();sync().then(fromLink);
 </script></body></html>
