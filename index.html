@@ -116,5 +116,20 @@ $('logout').onclick=()=>{
   location.reload();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-show();sync();
+function fromLink(){
+  if(!location.hash.startsWith('#add='))return;
+  let text;try{text=decodeURIComponent(location.hash.slice(5))}catch(e){return say('Ссылка повреждена.')}
+  history.replaceState(null,'',location.pathname);
+  const key=(a,b)=>(a+'~'+b).toLowerCase(),have=new Set(live().map(c=>key(c.en,c.ru))),fresh=[];
+  for(const item of text.replace(/\+/g,' ').split('|')){
+    const [en,ru]=item.split('~').map(x=>x&&x.trim());
+    if(en&&ru&&!have.has(key(en,ru))){have.add(key(en,ru));fresh.push({en,ru})}
+  }
+  if(!fresh.length)return say('Новых фраз в ссылке нет.');
+  if(!confirm('Добавить фразы?\n\n'+fresh.map(c=>c.en+' — '+c.ru).join('\n')))return;
+  for(const c of fresh)all.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),...c,score:0,t:Date.now()});
+  say('Добавлено: '+fresh.length);changed();
+}
+window.addEventListener('hashchange',fromLink);
+show();sync().then(fromLink);
 </script></body></html>
