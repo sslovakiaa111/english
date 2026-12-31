@@ -78,6 +78,13 @@ li input[type=checkbox]{flex:none}
 #when{flex:1}li{flex-wrap:wrap}li span{min-width:9rem}
 #game .row{flex-wrap:wrap}
 li button.del{color:#e5384f;border-color:#e5384f88;font-weight:800}
+#cardbox{position:relative;margin-top:.6rem}#cardbox #card{margin:0;padding-top:3rem;padding-bottom:3rem}
+#yg,#list li a.snd{display:grid;place-items:center;flex:none;margin:0;border-radius:50%;color:#0f9f6e;border:1.5px solid #17b87777;background:#17b8771f}
+#cardbox #yg{position:absolute;right:.5rem;bottom:.5rem;width:2.75rem;height:2.75rem;border:0;background:none;color:#7c8cff;opacity:.8}#cardbox #yg:hover{opacity:1}#yg[hidden]{display:none}
+#list li a.snd{width:2.2rem;height:2.2rem;border-radius:12px;background:transparent}
+#yg svg{width:1.4rem;height:1.4rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-color-scheme:dark){#yg,#list li a.snd{color:#4ee2a8}}
+#list li{flex-wrap:nowrap;gap:.3rem}#list li span{flex:1;min-width:0;overflow-wrap:anywhere}#list li a.snd,#list li button.ed,#list li button.cp,#list li button.del{flex:none;width:2rem;height:2rem}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
 <style>
 :root{--bg:#eef1f8;--card:#fff;--ink:#1a2347;--mute:#66709a;--line:#dde2f0;--acc:#3d5afe;--on:#fff;
@@ -155,8 +162,8 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 
 <div id="langs" hidden></div>
 <p id="status"></p>
-<div id="v-cards"><p class="meta"><span id="count">Повторено: 0</span><a id="yg" target="_blank" rel="noopener">🔊 Произношение</a></p><div class="row"><button id="side"></button><button id="mix" type="button">🔀 Перемешать</button></div>
-<button id="card"></button>
+<div id="v-cards"><p class="meta"><span id="count">Повторено: 0</span></p><div class="row"><button id="side"></button><button id="mix" type="button">🔀 Перемешать</button></div>
+<div id="cardbox"><button id="card"></button><a id="yg" target="_blank" rel="noopener" aria-label="Произношение" title="Произношение"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></a></div>
 <div class="row"><button id="no">Не знаю</button><button id="yes" class="p">Знаю</button></div>
 <div class="row"><button id="back" disabled>↶ Назад</button><button id="next-card">Пропустить →</button></div>
 <h2>Добавить слово или фразу</h2>
@@ -252,6 +259,7 @@ function burst(el){
     d.animate([{transform:'none',opacity:1},{transform:'translate('+Math.cos(a)*v+'px,'+(Math.sin(a)*v+40)+'px) rotate(260deg)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>d.remove();
   }
 }
+const sayUrl=c=>'https://youglish.com/pronounce/'+encodeURIComponent(c.en.replace(/\s*\[.*?\]/g,''))+'/'+(c.lang&&LANGS[c.lang]?c.lang:'english/us');
 function show(){
   $('total').textContent=live().length;counter();
   drawLangs();
@@ -259,7 +267,7 @@ function show(){
   if(!cur)pick();
   $('card').textContent=cur?(flip!==ruFirst?cur.ru:cur.en):'Пока пусто. Добавь слово или фразу ниже.';
   $('card').style.fontSize=$('card').textContent.length>60?'1.15rem':'';
-  if(cur)$('yg').href='https://youglish.com/pronounce/'+encodeURIComponent(cur.en.replace(/\s*\[.*?\]/g,''))+'/'+(cur.lang&&LANGS[cur.lang]?cur.lang:'english/us');
+  if(cur)$('yg').href=sayUrl(cur);
   $('yg').hidden=!cur||(ruFirst&&!flip);
   $('side').textContent='⇄ Сначала: '+(ruFirst?'перевод':'слово');
   const find=$('search').value.trim().toLowerCase();
@@ -275,7 +283,8 @@ function show(){
     b.onclick=()=>remove([c.id]);
     const cp=document.createElement('button');cp.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';cp.className='cp';cp.setAttribute('aria-label','Копировать');
     cp.onclick=()=>navigator.clipboard.writeText(c.en+' — '+c.ru).then(()=>say('Скопировано'),()=>say('Не получилось скопировать'));
-    li.append(box,t,cp,e,b);return li}));
+    const snd=document.createElement('a');snd.className='snd';snd.href=sayUrl(c);snd.target='_blank';snd.rel='noopener';snd.setAttribute('aria-label','Произношение: '+c.en);snd.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+    li.append(box,t,snd,cp,e,b);return li}));
   selection();
 }
 const picked=new Set();
